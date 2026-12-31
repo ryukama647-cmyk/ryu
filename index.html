@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大和リーグ順位表</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #57606a;
+      --accent: #0969da;
+      --warn-bg: #fff8c5;
+      --warn-border: #d4a72c;
+      --top1: #fff8c5;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px;
+    }
+    .wrap {
+      max-width: 1160px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.875rem;
+      touch-action: manipulation;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { color: #cf222e; border-color: #f8b4b4; background: #fff5f5; }
+    button:hover { opacity: 0.92; }
+
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f6f8fa;
+      margin-bottom: 14px;
+      font-size: 0.875rem;
+    }
+    .status-bar.dirty { background: var(--warn-bg); border-color: var(--warn-border); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #e6edf3;
+      color: var(--text);
+      margin-right: 6px;
+    }
+    .status-bar.dirty .badge { background: var(--warn-border); color: #fff; }
+
+    .err-box {
+      display: none;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #cf222e;
+      background: #fff1f0;
+      color: #cf222e;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+    }
+
+    .match-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: #fafbfc;
+      margin-bottom: 18px;
+    }
+    .match-box h2 { margin: 0 0 10px; font-size: 1rem; }
+    .match-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .score-pair {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    select, input[type="text"], input[type="number"] {
+      box-sizing: border-box;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.92rem;
+      background: #fff;
+      min-height: 36px;
+    }
+    select { min-width: 132px; }
+    input[type="number"].score-input { width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+    .vs { font-weight: 700; color: var(--muted); padding: 0 2px; }
+
+    .pending-list {
+      margin-top: 12px;
+      border-top: 1px dashed var(--border);
+      padding-top: 10px;
+    }
+    .pending-title { font-size: 0.84rem; font-weight: 700; color: #9a6700; margin-bottom: 6px; }
+    .match-item {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      background: #fff;
+      margin-bottom: 6px;
+      font-size: 0.86rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: center; white-space: nowrap; }
+    th { background: #f0f3f6; font-weight: 600; font-size: 0.85rem; }
+    td.team-cell { text-align: left; min-width: 130px; }
+    tr.rank-1 { background: var(--top1); }
+    input[type="text"] { width: 100%; min-width: 110px; }
+    .pos { color: var(--accent); font-weight: 600; }
+    .neg { color: #cf222e; font-weight: 600; }
+
+    .section-card {
+      margin-top: 22px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: #fafbfc;
+    }
+    .section-title { margin: 0 0 8px; font-size: 1rem; font-weight: 700; }
+    .section-sub { margin: 0 0 10px; font-size: 0.82rem; color: var(--muted); }
+    .h2h-table th, .h2h-table td { padding: 6px; font-size: 0.82rem; }
+    .h2h-cell { min-width: 54px; font-weight: 700; }
+    .h2h-cell.win { color: var(--accent); background: #eef6ff; }
+    .h2h-cell.loss { color: #cf222e; background: #fff1f0; }
+    .h2h-cell.even { color: var(--text); background: #f6f8fa; }
+    .h2h-diag { background: #eaeef2; color: var(--muted); }
+
+    .history-empty { color: var(--muted); font-size: 0.85rem; }
+    .note { margin-top: 12px; color: var(--muted); font-size: 0.82rem; line-height: 1.65; }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 600px;
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    }
+    .modal h2 { margin: 0 0 8px; font-size: 1.05rem; }
+    .modal p { margin: 0 0 12px; font-size: 0.9rem; color: var(--muted); line-height: 1.5; }
+    .preview-list {
+      max-height: 280px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.86rem;
+    }
+    .preview-row {
+      display: grid;
+      grid-template-columns: 44px 1fr 84px 72px 76px;
+      gap: 6px;
+      padding: 7px 10px;
+      border-bottom: 1px solid #eef2f6;
+      align-items: center;
+    }
+    .preview-row:last-child { border-bottom: none; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    @media (max-width: 640px) {
+      body { padding: 10px; }
+      .wrap { padding: 14px; border-radius: 10px; }
+      h1 { font-size: 1.12rem; }
+      .controls { width: 100%; }
+      .controls button { flex: 1 1 calc(50% - 4px); padding: 9px 10px; }
+      .match-box, .section-card { padding: 12px; }
+      .match-form { flex-direction: column; align-items: stretch; }
+      .match-form select,
+      .match-form button { width: 100%; min-height: 42px; }
+      .score-pair { justify-content: space-between; width: 100%; }
+      .score-pair input[type="number"].score-input { flex: 1; width: auto; min-height: 42px; font-size: 1rem; }
+      th, td { padding: 7px 5px; font-size: 0.8rem; }
+      .preview-row { grid-template-columns: 38px 1fr 72px 62px; font-size: 0.8rem; }
+      .preview-row span:last-child { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>大和リーグ順位表</h1>
+      <div class="controls">
+        <button class="primary" onclick="openApplyConfirm()">順位を反映</button>
+        <button onclick="exportCsv()">CSV出力</button>
+        <button onclick="exportJson()">JSON保存</button>
+        <button onclick="triggerJsonImport()">JSON読込</button>
+        <button onclick="resetData()">初期値に戻す</button>
+        <input id="jsonFileInput" type="file" accept="application/json,.json" style="display:none;" onchange="importJsonFile(event)" />
+      </div>
+    </div>
+
+    <div id="statusBar" class="status-bar">
+      <div>
+        <span id="statusBadge" class="badge">反映済み</span>
+        <span id="statusText">試合を追加してから「順位を反映」を押すと、確認後に順位表へ反映されます。</span>
+      </div>
+      <div id="saveTime" style="color: var(--muted); font-size: 0.8rem;"></div>
+    </div>
+
+    <div id="errBox" class="err-box"></div>
+
+    <section class="match-box">
+      <h2>試合結果を入力（仮登録）</h2>
+      <div class="match-form">
+        <select id="teamASelect" aria-label="チームA"></select>
+        <div class="score-pair">
+          <input id="runsAScore" class="score-input" type="number" min="0" step="1" value="0" aria-label="チームA得点" />
+          <span class="vs">vs</span>
+          <input id="runsBScore" class="score-input" type="number" min="0" step="1" value="0" aria-label="チームB得点" />
+        </div>
+        <select id="teamBSelect" aria-label="チームB"></select>
+        <select id="winnerMode" aria-label="勝敗判定">
+          <option value="auto">勝敗：得点から自動</option>
+          <option value="A">勝敗：チームAの勝ち</option>
+          <option value="B">勝敗：チームBの勝ち</option>
+        </select>
+        <button class="primary" onclick="addPendingMatch()">試合を追加</button>
+      </div>
+
+      <div id="pendingWrap" class="pending-list" style="display:none;">
+        <div class="pending-title">未反映の試合（確認後に順位表へ反映）</div>
+        <div id="pendingList"></div>
+      </div>
+    </section>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:56px;">順位</th>
+            <th style="text-align:left;">チーム名</th>
+            <th style="width:66px;">試合</th>
+            <th style="width:66px;">勝</th>
+            <th style="width:66px;">敗</th>
+            <th style="width:80px;">勝率</th>
+            <th style="width:80px;">ゲーム差</th>
+            <th style="width:84px;" title="得点－失点。＋が大きいほど内容勝ち・安定感あり、－が大きいほど大敗や失速あり">得失点差</th>
+            <th style="width:72px;">得点</th>
+            <th style="width:72px;">失点</th>
+          </tr>
+        </thead>
+        <tbody id="standingsBody"></tbody>
+      </table>
+    </div>
+
+    <section class="section-card">
+      <h2 class="section-title">直接対決の結果</h2>
+      <p class="section-sub">反映済み試合の対戦成績を「自チーム勝-相手勝」（例：<code>3-2</code>）で自動集計します。同率時の3番目判定にも使用。</p>
+      <div class="table-wrap">
+        <table class="h2h-table" id="h2hTable"></table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2 class="section-title">反映済み試合履歴</h2>
+      <div id="historyList"></div>
+    </section>
+
+    <div class="note">
+      ・並び替え優先度：<strong>①勝率</strong> → <strong>②得失点差（得点-失点）</strong> → <strong>③直接対決</strong>（同率グループ内の対戦勝ち数差、未対戦・同数時は勝ち数→負け数少→初期順）。<br />
+      ・得失点差の見方：<strong>＋が大きいほど</strong>内容勝ち・安定感あり、<strong>－が大きいほど</strong>大敗や失速あり。勝率が並んだときの判断材料（試合数差があるときは量も乗る点に注意）。<br />
+      ・チーム名は表内で変更（Enter/フォーカスアウト）すると、プルダウン・直接対決・履歴にも即反映されます。スマホ⇄PCの引き継ぎは「JSON保存／JSON読込」が便利です。
+    </div>
+  </div>
+
+  <div id="confirmBackdrop" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal">
+      <h2 id="confirmTitle">未反映の試合を反映して順位を入れ替えますか？</h2>
+      <p id="confirmDesc">現在の未反映試合を含めて集計した、反映後の順位プレビューです。</p>
+      <div id="previewList" class="preview-list"></div>
+      <div class="modal-actions">
+        <button onclick="closeApplyConfirm()">キャンセル</button>
+        <button class="primary" onclick="applyPendingMatches()">はい、反映して並び替える</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "prospi_standings_9teams_match_v1";
+    const TEAM_COUNT = 9;
+    const INITIAL_TEAM_NAMES = [
+      "チームA", "チームB", "チームC",
+      "チームD", "チームE", "チームF",
+      "チームG", "チームH", "チームI"
+    ];
+
+    function showError(err) {
+      const box = document.getElementById("errBox");
+      if (!box) return;
+      box.style.display = "block";
+      box.textContent = "スクリプトエラー: " + (err && err.message ? err.message : String(err));
+    }
+
+    function createDefaultState() {
+      return {
+        lastSavedAt: null,
+        orderIds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        teams: INITIAL_TEAM_NAMES.map(function (name, i) {
+          return { id: i + 1, name: name };
+        }),
+        matches: [],
+        pendingMatches: []
+      };
+    }
+
+    function sanitizeMatch(m) {
+      if (!m) return null;
+      const teamA = Number(m.teamA);
+      const teamB = Number(m.teamB);
+      if (teamA === teamB || teamA < 1 || teamA > TEAM_COUNT || teamB < 1 || teamB > TEAM_COUNT) return null;
+      const runsA = Math.max(0, Math.floor(Number(m.runsA) || 0));
+      const runsB = Math.max(0, Math.floor(Number(m.runsB) || 0));
+      const winnerId = (Number(m.winnerId) === teamA || Number(m.winnerId) === teamB) ? Number(m.winnerId) : null;
+      return {
+        id: String(m.id || (Date.now() + "_" + Math.random().toString(36).slice(2, 7))),
+        teamA: teamA,
+        teamB: teamB,
+        runsA: runsA,
+        runsB: runsB,
+        winnerId: winnerId
+      };
+    }
+
+    function normalizeState(parsed) {
+      const base = createDefaultState();
+      const teams = base.teams.map(function (item, i) {
+        const found = Array.isArray(parsed && parsed.teams)
+          ? parsed.teams.find(function (t) { return Number(t.id) === item.id; })
+          : null;
+        return {
+          id: item.id,
+          name: found && String(found.name || "").trim() !== "" ? String(found.name) : INITIAL_TEAM_NAMES[i]
+        };
+      });
+
+      const validIds = teams.map(function (t) { return t.id; });
+      let orderIds = Array.isArray(parsed && parsed.orderIds)
+        ? parsed.orderIds.map(Number).filter(function (id) { return validIds.indexOf(id) !== -1; })
+        : [];
+      for (let i = 0; i < validIds.length; i++) {
+        if (orderIds.indexOf(validIds[i]) === -1) orderIds.push(validIds[i]);
+      }
+
+      const matches = Array.isArray(parsed && parsed.matches)
+        ? parsed.matches.map(sanitizeMatch).filter(Boolean)
+        : [];
+      const pendingMatches = Array.isArray(parsed && parsed.pendingMatches)
+        ? parsed.pendingMatches.map(sanitizeMatch).filter(Boolean)
+        : [];
+
+      return {
+        lastSavedAt: (parsed && parsed.lastSavedAt) || null,
+        orderIds: orderIds.slice(0, TEAM_COUNT),
+        teams: teams,
+        matches: matches,
+        pendingMatches: pendingMatches
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        return normalizeState(JSON.parse(raw));
+      } catch (e) {
+        return createDefaultState();
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      state.lastSavedAt = new Date().toLocaleTimeString("ja-JP", {
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      updateStatusBar();
+    }
+
+    function getTeamName(id) {
+      const t = state.teams.find(function (x) { return x.id === id; });
+      return t ? t.name : ("チーム" + id);
+    }
+
+    function computeStatsFromMatches(matchList) {
+      const statsMap = {};
+      const h2h = {};
+      state.teams.forEach(function (t) {
+        statsMap[t.id] = {
+          id: t.id,
+          name: t.name,
+          games: 0,
+          wins: 0,
+          losses: 0,
+          runsFor: 0,
+          runsAgainst: 0,
+          diff: 0,
+          rate: 0
+        };
+        h2h[t.id] = {};
+        state.teams.forEach(function (opp) {
+          if (t.id !== opp.id) {
+            h2h[t.id][opp.id] = { w: 0, l: 0 };
+          }
+        });
+      });
+
+      matchList.forEach(function (m) {
+        const a = statsMap[m.teamA];
+        const b = statsMap[m.teamB];
+        if (!a || !b) return;
+
+        a.runsFor += m.runsA;
+        a.runsAgainst += m.runsB;
+        b.runsFor += m.runsB;
+        b.runsAgainst += m.runsA;
+
+        if (m.winnerId === m.teamA) {
+          a.games += 1;
+          b.games += 1;
+          a.wins += 1;
+          b.losses += 1;
+          h2h[m.teamA][m.teamB].w += 1;
+          h2h[m.teamB][m.teamA].l += 1;
+        } else if (m.winnerId === m.teamB) {
+          a.games += 1;
+          b.games += 1;
+          b.wins += 1;
+          a.losses += 1;
+          h2h[m.teamB][m.teamA].w += 1;
+          h2h[m.teamA][m.teamB].l += 1;
+        }
+      });
+
+      Object.keys(statsMap).forEach(function (id) {
+        const s = statsMap[id];
+        s.diff = s.runsFor - s.runsAgainst;
+        const denom = s.wins + s.losses;
+        s.rate = denom > 0 ? s.wins / denom : 0;
+      });
+
+      return { statsMap: statsMap, h2h: h2h };
+    }
+
+    function formatWinRate(rate, wins, losses) {
+      if (wins + losses === 0) return ".000";
+      if (rate === 1) return "1.000";
+      return rate.toFixed(3).replace(/^0/, "");
+    }
+
+    function formatDiff(diff) {
+      return diff > 0 ? "+" + diff : String(diff);
+    }
+
+    function sortStatsRows(statsMap, h2h) {
+      const rows = state.teams.map(function (t, idx) {
+        const s = statsMap[t.id];
+        return {
+          id: s.id,
+          name: s.name,
+          games: s.games,
+          wins: s.wins,
+          losses: s.losses,
+          runsFor: s.runsFor,
+          runsAgainst: s.runsAgainst,
+          diff: s.diff,
+          rate: s.rate,
+          _idx: idx
+        };
+      });
+
+      function h2hCmpInGroup(rowA, rowB) {
+        const tied = rows.filter(function (r) { return r.rate === rowA.rate && r.diff === rowA.diff; });
+        if (tied.length < 2) return 0;
+
+        const direct = h2h[rowA.id] && h2h[rowA.id][rowB.id];
+        if (direct && (direct.w > 0 || direct.l > 0)) {
+          const directDiff = direct.w - direct.l;
+          if (directDiff !== 0) return -directDiff;
+        }
+
+        let netA = 0, netB = 0;
+        for (let i = 0; i < tied.length; i++) {
+          const opp = tied[i];
+          if (opp.id === rowA.id || opp.id === rowB.id) continue;
+          const recA = h2h[rowA.id] && h2h[rowA.id][opp.id];
+          const recB = h2h[rowB.id] && h2h[rowB.id][opp.id];
+          if (recA) netA += recA.w - recA.l;
+          if (recB) netB += recB.w - recB.l;
+        }
+        return netB - netA;
+      }
+
+      rows.sort(function (a, b) {
+        if (b.rate !== a.rate) return b.rate - a.rate;
+        if (b.diff !== a.diff) return b.diff - a.diff;
+        const h2hCmp = h2hCmpInGroup(a, b);
+        if (h2hCmp !== 0) return h2hCmp;
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        if (a.losses !== b.losses) return a.losses - b.losses;
+        return a._idx - b._idx;
+      });
+
+      return rows;
+    }
+
+    function computeMetrics(statsMap, h2h) {
+      const sorted = sortStatsRows(statsMap, h2h);
+      const leaderDiff = sorted[0].wins - sorted[0].losses;
+      const map = {};
+      sorted.forEach(function (row, i) {
+        const rank = i + 1;
+        let gbText = "-";
+        if (rank > 1) {
+          const diff = (leaderDiff - (row.wins - row.losses)) / 2;
+          gbText = diff <= 0 ? "0.0" : diff.toFixed(1);
+        }
+        map[row.id] = {
+          rank: rank,
+          gbText: gbText,
+          isLeaderWithGames: rank === 1 && row.games > 0
+        };
+      });
+      return { sorted: sorted, map: map };
+    }
+
+    function updateStatusBar() {
+      const bar = document.getElementById("statusBar");
+      const badge = document.getElementById("statusBadge");
+      const text = document.getElementById("statusText");
+      const time = document.getElementById("saveTime");
+      const pendingCount = state.pendingMatches.length;
+
+      if (pendingCount > 0) {
+        bar.classList.add("dirty");
+        badge.textContent = "未反映 " + pendingCount + "件";
+        text.textContent = "仮登録の試合があります。「順位を反映」を押して確認後に反映してください。";
+      } else {
+        bar.classList.remove("dirty");
+        badge.textContent = "反映済み";
+        text.textContent = "試合を追加してから「順位を反映」を押すと、確認後に順位表へ反映されます。";
+      }
+      time.textContent = state.lastSavedAt ? "最終保存: " + state.lastSavedAt : "";
+    }
+
+    function syncTeamSelects() {
+      const selA = document.getElementById("teamASelect");
+      const selB = document.getElementById("teamBSelect");
+      const curA = Number(selA.value) || 1;
+      const curB = Number(selB.value) || 2;
+
+      const optionsHtml = state.teams.map(function (t) {
+        return '<option value="' + t.id + '">' + escapeHtml(t.name) + "</option>";
+      }).join("");
+
+      selA.innerHTML = optionsHtml;
+      selB.innerHTML = optionsHtml;
+      selA.value = String(curA);
+      selB.value = String(curB === curA ? (curA === 1 ? 2 : 1) : curB);
+    }
+
+    function addPendingMatch() {
+      const teamA = Number(document.getElementById("teamASelect").value);
+      const teamB = Number(document.getElementById("teamBSelect").value);
+      if (teamA === teamB) {
+        alert("同じチーム同士は選べません。");
+        return;
+      }
+
+      const runsA = Math.max(0, Math.floor(Number(document.getElementById("runsAScore").value) || 0));
+      const runsB = Math.max(0, Math.floor(Number(document.getElementById("runsBScore").value) || 0));
+      const mode = document.getElementById("winnerMode").value;
+
+      let winnerId = null;
+      if (mode === "A") winnerId = teamA;
+      else if (mode === "B") winnerId = teamB;
+      else {
+        if (runsA > runsB) winnerId = teamA;
+        else if (runsB > runsA) winnerId = teamB;
+      }
+
+      state.pendingMatches.push({
+        id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
+        teamA: teamA,
+        teamB: teamB,
+        runsA: runsA,
+        runsB: runsB,
+        winnerId: winnerId
+      });
+
+      saveState();
+      renderPendingMatches();
+    }
+
+    function removePendingMatch(id) {
+      state.pendingMatches = state.pendingMatches.filter(function (m) { return m.id !== id; });
+      saveState();
+      renderPendingMatches();
+    }
+
+    function formatMatchSummary(m) {
+      const nameA = getTeamName(m.teamA);
+      const nameB = getTeamName(m.teamB);
+      let resultText = "引分/勝敗なし";
+      if (m.winnerId === m.teamA) resultText = nameA + " 勝ち";
+      else if (m.winnerId === m.teamB) resultText = nameB + " 勝ち";
+      return escapeHtml(nameA) + " <strong>" + m.runsA + "</strong> - <strong>" + m.runsB + "</strong> " + escapeHtml(nameB) + "（" + escapeHtml(resultText) + "）";
+    }
+
+    function renderPendingMatches() {
+      const wrap = document.getElementById("pendingWrap");
+      const list = document.getElementById("pendingList");
+      if (!state.pendingMatches.length) {
+        wrap.style.display = "none";
+        list.innerHTML = "";
+        return;
+      }
+      wrap.style.display = "block";
+      list.innerHTML = state.pendingMatches.map(function (m) {
+        return (
+          '<div class="match-item">' +
+            '<span>' + formatMatchSummary(m) + '</span>' +
+            '<button class="danger" onclick="removePendingMatch(\'' + escapeHtml(m.id) + '\')">取消</button>' +
+          '</div>'
+        );
+      }).join("");
+    }
+
+    function renderHistory() {
+      const el = document.getElementById("historyList");
+      if (!state.matches.length) {
+        el.innerHTML = '<div class="history-empty">まだ反映済みの試合はありません。</div>';
+        return;
+      }
+      el.innerHTML = state.matches.slice().reverse().map(function (m) {
+        return (
+          '<div class="match-item">' +
+            '<span>' + formatMatchSummary(m) + '</span>' +
+            '<button class="danger" onclick="deleteAppliedMatch(\'' + escapeHtml(m.id) + '\')">削除して再計算</button>' +
+          '</div>'
+        );
+      }).join("");
+    }
+
+    function deleteAppliedMatch(id) {
+      if (!confirm("この反映済み試合を削除して再計算しますか？")) return;
+      state.matches = state.matches.filter(function (m) { return m.id !== id; });
+      const computed = computeStatsFromMatches(state.matches);
+      state.orderIds = sortStatsRows(computed.statsMap, computed.h2h).map(function (r) { return r.id; });
+      saveState();
+      render();
+    }
+
+    function render() {
+      try {
+        syncTeamSelects();
+        const computed = computeStatsFromMatches(state.matches);
+        const metrics = computeMetrics(computed.statsMap, computed.h2h);
+        const tbody = document.getElementById("standingsBody");
+        tbody.innerHTML = "";
+
+        const orderedTeams = state.orderIds
+          .map(function (id) { return state.teams.find(function (t) { return t.id === id; }); })
+          .filter(Boolean);
+
+        orderedTeams.forEach(function (team) {
+          const s = computed.statsMap[team.id];
+          const m = metrics.map[team.id];
+          const tr = document.createElement("tr");
+          if (m.isLeaderWithGames) tr.className = "rank-1";
+
+          const diffClass = s.diff > 0 ? "pos" : (s.diff < 0 ? "neg" : "");
+          tr.innerHTML =
+            '<td><strong>' + m.rank + '</strong></td>' +
+            '<td class="team-cell"><input type="text" value="' + escapeHtml(team.name) + '" aria-label="チーム名" onchange="updateTeamName(' + team.id + ', this.value)" /></td>' +
+            '<td>' + s.games + '</td>' +
+            '<td>' + s.wins + '</td>' +
+            '<td>' + s.losses + '</td>' +
+            '<td>' + formatWinRate(s.rate, s.wins, s.losses) + '</td>' +
+            '<td>' + m.gbText + '</td>' +
+            '<td class="' + diffClass + '">' + formatDiff(s.diff) + '</td>' +
+            '<td>' + s.runsFor + '</td>' +
+            '<td>' + s.runsAgainst + '</td>';
+          tbody.appendChild(tr);
+        });
+
+        renderH2h(computed.h2h);
+        renderPendingMatches();
+        renderHistory();
+        updateStatusBar();
+      } catch (e) {
+        showError(e);
+      }
+    }
+
+    function renderH2h(h2h) {
+      const table = document.getElementById("h2hTable");
+      let html = "<thead><tr><th>対＼戦</th>";
+      state.teams.forEach(function (t) { html += "<th>" + escapeHtml(t.name) + "</th>"; });
+      html += "</tr></thead><tbody>";
+
+      state.teams.forEach(function (rowTeam) {
+        html += "<tr><th>" + escapeHtml(rowTeam.name) + "</th>";
+        state.teams.forEach(function (colTeam) {
+          if (rowTeam.id === colTeam.id) {
+            html += '<td class="h2h-diag">-</td>';
+          } else {
+            const rec = (h2h[rowTeam.id] && h2h[rowTeam.id][colTeam.id]) || { w: 0, l: 0 };
+            if (rec.w === 0 && rec.l === 0) {
+              html += '<td class="h2h-cell">-</td>';
+            } else {
+              const label = rec.w + "-" + rec.l;
+              const cls = rec.w > rec.l ? "win" : (rec.w < rec.l ? "loss" : "even");
+              html += '<td class="h2h-cell ' + cls + '">' + label + "</td>";
+            }
+          }
+        });
+        html += "</tr>";
+      });
+      html += "</tbody>";
+      table.innerHTML = html;
+    }
+
+    function updateTeamName(id, value) {
+      const target = state.teams.find(function (t) { return t.id === id; });
+      if (!target) return;
+      const trimmed = String(value || "").trim();
+      if (trimmed) target.name = trimmed;
+      saveState();
+      render();
+    }
+
+    function openApplyConfirm() {
+      const combined = state.matches.concat(state.pendingMatches);
+      const computed = computeStatsFromMatches(combined);
+      const sorted = sortStatsRows(computed.statsMap, computed.h2h);
+
+      document.getElementById("confirmDesc").textContent =
+        "未反映の試合（" + state.pendingMatches.length + "件）を含めて反映し、以下の順位に並び替えます。";
+      document.getElementById("previewList").innerHTML = sorted.map(function (row, idx) {
+        return (
+          '<div class="preview-row">' +
+            '<strong>' + (idx + 1) + '位</strong>' +
+            '<span>' + escapeHtml(row.name) + '</span>' +
+            '<span>' + row.wins + '勝' + row.losses + '敗</span>' +
+            '<span>' + formatWinRate(row.rate, row.wins, row.losses) + '</span>' +
+            '<span>差 ' + formatDiff(row.diff) + '</span>' +
+          '</div>'
+        );
+      }).join("");
+      document.getElementById("confirmBackdrop").classList.add("open");
+    }
+
+    function closeApplyConfirm() {
+      document.getElementById("confirmBackdrop").classList.remove("open");
+    }
+
+    function applyPendingMatches() {
+      if (state.pendingMatches.length > 0) {
+        state.matches = state.matches.concat(state.pendingMatches);
+        state.pendingMatches = [];
+      }
+      const computed = computeStatsFromMatches(state.matches);
+      state.orderIds = sortStatsRows(computed.statsMap, computed.h2h).map(function (r) { return r.id; });
+      saveState();
+      render();
+      closeApplyConfirm();
+    }
+
+    function resetData() {
+      if (!confirm("試合履歴と未反映の試合をリセットしますか？（チーム名はそのまま残ります）")) return;
+      const preservedTeams = state.teams.map(function (t) {
+        return { id: t.id, name: t.name };
+      });
+      const fresh = createDefaultState();
+      state = {
+        lastSavedAt: fresh.lastSavedAt,
+        orderIds: fresh.orderIds,
+        teams: preservedTeams,
+        matches: [],
+        pendingMatches: []
+      };
+      saveState();
+      render();
+    }
+
+    function exportJson() {
+      const payload = JSON.stringify(state, null, 2);
+      const blob = new Blob([payload], { type: "application/json;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "yamato_league_backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function triggerJsonImport() {
+      document.getElementById("jsonFileInput").click();
+    }
+
+    function importJsonFile(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          const parsed = JSON.parse(String(reader.result || ""));
+          if (!parsed || !Array.isArray(parsed.teams)) {
+            alert("大和リーグのバックアップJSON形式ではありません。");
+            return;
+          }
+          if (!confirm("現在のデータをJSONの内容で上書きしますか？")) return;
+          state = normalizeState(parsed);
+          saveState();
+          render();
+        } catch (e) {
+          alert("JSONの読み込みに失敗しました。");
+        }
+      };
+      reader.readAsText(file, "utf-8");
+    }
+
+    function exportCsv() {
+      const computed = computeStatsFromMatches(state.matches);
+      const metrics = computeMetrics(computed.statsMap, computed.h2h);
+      const lines = ["順位,チーム名,試合数,勝ち,負け,勝率,ゲーム差,得失点差,得点,失点"];
+      metrics.sorted.forEach(function (r, i) {
+        const m = metrics.map[r.id];
+        const nameCsv = '"' + r.name.replace(/"/g, '""') + '"';
+        lines.push([i + 1, nameCsv, r.games, r.wins, r.losses, formatWinRate(r.rate, r.wins, r.losses), m.gbText, r.diff, r.runsFor, r.runsAgainst].join(","));
+      });
+
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "yamato_league_standings.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    render();
+  </script>
+</body>
+</html>
